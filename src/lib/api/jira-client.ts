@@ -67,7 +67,7 @@ export interface SearchOptions {
 
 export interface FetchBatchResult {
   issues: JiraIssue[];
-  total: number;
+  total?: number; // Undefined on Cloud (use getIssueCount() when needed)
   hasMore: boolean;
   nextPageToken?: string; // Cloud pagination
   nextStartAt?: number; // Server pagination
@@ -270,10 +270,13 @@ export abstract class JiraClient {
         });
 
         allIssues.push(...response.issues);
-        total = response.total;
+        total = response.total ?? 0;
         startAt += response.issues.length;
 
         logger.debug(`Fetched ${allIssues.length}/${total} issues`);
+
+        // Guard against an endless loop if the server returns an empty page
+        if (response.issues.length === 0) break;
       } while (allIssues.length < total);
     }
 
@@ -300,7 +303,7 @@ export abstract class JiraClient {
       maxResults: 0,
       fields: ['key']
     });
-    return response.total;
+    return response.total ?? 0;
   }
 
   /**
@@ -336,10 +339,11 @@ export abstract class JiraClient {
     } else {
       // Server: calculate if more pages exist
       const loadedSoFar = startAt + response.issues.length;
+      const total = response.total ?? loadedSoFar;
       return {
         issues: response.issues,
-        total: response.total,
-        hasMore: loadedSoFar < response.total,
+        total,
+        hasMore: loadedSoFar < total,
         nextStartAt: loadedSoFar
       };
     }

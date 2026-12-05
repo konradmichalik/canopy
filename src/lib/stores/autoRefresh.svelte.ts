@@ -145,11 +145,10 @@ async function performRefresh(): Promise<void> {
                 effectiveJql = applyQuickFilters(effectiveJql, filterConditions);
               }
 
-              const response = await client.searchIssues({
-                jql: effectiveJql,
-                maxResults: 0
-              });
-              updateQueryIssueCount(query.id, response.total);
+              // getIssueCount() uses the dedicated count endpoint on Cloud,
+              // where a search with maxResults: 0 is rejected
+              const count = await client.getIssueCount(effectiveJql);
+              updateQueryIssueCount(query.id, count);
             } catch {
               // Silently ignore individual query failures
             }
