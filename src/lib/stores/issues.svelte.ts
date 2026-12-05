@@ -20,6 +20,7 @@ import { logger } from '../utils/logger';
 import {
   getActiveFilterConditions,
   setFiltersChangeCallback,
+  setLocalFiltersChangeCallback,
   updateDynamicFilters,
   filterIssuesBySearchText,
   filterIssuesByRecency,
@@ -63,6 +64,10 @@ export const issuesState = $state({
   nextStartAt: 0 // Server pagination
 });
 
+// Unfiltered issues as returned by the API for the current JQL.
+// issuesState.rawIssues holds the subset that passes the client-side filters.
+let unfilteredIssues: JiraIssue[] = [];
+
 // Track if a reload is pending (triggered while loading)
 let pendingReload = false;
 
@@ -82,6 +87,16 @@ setFiltersChangeCallback(() => {
       loadIssues(issuesState.currentJql, issuesState.currentConnectionId);
     }
   }
+});
+
+// Client-side filters (search text, flag) do not change the JQL:
+// re-filter the already loaded issues instead of hitting the API again.
+setLocalFiltersChangeCallback(() => {
+  // While a load is running, its completion applies the current local filters anyway
+  if (!issuesState.currentJql || issuesState.isLoading) return;
+  // Clear change tracking summary - filter changes are internal, not external changes
+  changeTrackingState.currentChanges = null;
+  void applyLocalFiltersAndBuildTree(unfilteredIssues);
 });
 
 // Set up sort config change callback (reloads issues with new ORDER BY)
@@ -235,6 +250,8 @@ export async function loadIssues(
       issuesState.nextStartAt = result.nextStartAt ?? 0;
     }
 
+    unfilteredIssues = fetchedIssues;
+
     // Update dynamic filters
     // On initial load: replace all filters with fresh data
     // On subsequent loads (with filters active): merge to preserve existing filter options
@@ -359,8 +376,8 @@ export async function loadMoreIssues(batchSize: number = BATCH_SIZE): Promise<bo
     issuesState.nextStartAt = result.nextStartAt ?? issuesState.loadedCount;
 
     // Append new issues and rebuild tree
-    const allIssues = [...issuesState.rawIssues, ...result.issues];
-    await applyLocalFiltersAndBuildTree(allIssues);
+    unfilteredIssues = [...unfilteredIssues, ...result.issues];
+    await applyLocalFiltersAndBuildTree(unfilteredIssues);
 
     logger.info(`Loaded ${result.issues.length} more issues, total: ${issuesState.loadedCount}`);
 
@@ -452,6 +469,7 @@ export function hasJqlOrderBy(): boolean {
  * Clear all data
  */
 export function clearIssues(): void {
+  unfilteredIssues = [];
   issuesState.rawIssues = [];
   issuesState.treeNodes = [];
   issuesState.currentJql = '';
