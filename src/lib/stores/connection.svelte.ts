@@ -385,43 +385,48 @@ export function clearError(connectionId?: string): void {
 }
 
 /**
- * Fetch an image with authentication.
- * If connectionId is provided, uses that connection's client.
- * Otherwise, tries to match by URL hostname.
+ * Check whether an image host belongs to a connection's Jira instance
+ * (same host or a subdomain of it).
+ */
+function isJiraHost(imageHost: string, baseUrl: string): boolean {
+  try {
+    const connHost = new URL(baseUrl).hostname;
+    return imageHost === connHost || imageHost.endsWith(`.${connHost}`);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Resolve an image URL for display.
+ *
+ * Images hosted on a connected Jira instance are fetched with that connection's
+ * credentials and returned as a blob URL. Images on any other host (Gravatar,
+ * Atlassian CDN, ...) are returned unchanged so the browser loads them directly:
+ * Jira credentials must never be sent to a third-party host.
+ *
+ * If connectionId is provided, only that connection is considered.
  */
 export async function fetchImageWithAuth(
   imageUrl: string,
   connectionId?: string
 ): Promise<string | null> {
-  if (connectionId) {
-    const client = clients.get(connectionId);
-    return client ? client.fetchImageAsBlob(imageUrl) : null;
-  }
-
-  // Infer connection from URL hostname
+  let imageHost: string;
   try {
-    const imageHost = new URL(imageUrl).hostname;
-    for (const conn of connectionRegistry.connections) {
-      if (conn.status === 'connected') {
-        const connHost = new URL(conn.config.baseUrl).hostname;
-        if (imageHost === connHost || imageHost.endsWith(`.${connHost}`)) {
-          const client = clients.get(conn.id);
-          if (client) return client.fetchImageAsBlob(imageUrl);
-        }
-      }
-    }
+    imageHost = new URL(imageUrl).hostname;
   } catch {
-    // URL parsing failed
+    return imageUrl;
   }
 
-  // Fallback: try first connected client
-  const first = getFirstConnected();
-  if (first) {
-    const client = clients.get(first.id);
-    return client ? client.fetchImageAsBlob(imageUrl) : null;
+  for (const conn of connectionRegistry.connections) {
+    if (connectionId && conn.id !== connectionId) continue;
+    if (conn.status !== 'connected' || !isJiraHost(imageHost, conn.config.baseUrl)) continue;
+
+    const client = clients.get(conn.id);
+    if (client) return client.fetchImageAsBlob(imageUrl);
   }
 
-  return null;
+  return imageUrl;
 }
 
 // ============================================

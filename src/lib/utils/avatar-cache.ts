@@ -1,18 +1,18 @@
 /**
- * Global cache for avatar blob URLs
+ * Global cache for resolved avatar URLs (blob URLs for Jira-hosted images)
  * Prevents re-fetching the same avatar multiple times
  */
 
 import { fetchImageWithAuth } from '../stores/connection.svelte';
 
-// Global cache: original URL -> blob URL
+// Global cache: original URL -> displayable URL
 const avatarCache = new Map<string, string>();
 
 // Pending requests to avoid duplicate fetches
 const pendingRequests = new Map<string, Promise<string | null>>();
 
 /**
- * Get avatar blob URL from cache or fetch with auth
+ * Get a displayable avatar URL from cache, fetching with auth where required
  */
 export async function getAvatarUrl(originalUrl: string): Promise<string | null> {
   // Check cache first
@@ -44,9 +44,11 @@ export async function getAvatarUrl(originalUrl: string): Promise<string | null> 
  * Clear the avatar cache (e.g., on disconnect)
  */
 export function clearAvatarCache(): void {
-  // Revoke all blob URLs to free memory
-  for (const blobUrl of avatarCache.values()) {
-    URL.revokeObjectURL(blobUrl);
+  // Revoke all blob URLs to free memory (third-party images are cached as plain URLs)
+  for (const url of avatarCache.values()) {
+    if (url.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
   }
   avatarCache.clear();
   pendingRequests.clear();
