@@ -16,6 +16,7 @@
     expandAll,
     collapseAll,
     refreshIssues,
+    getEffectiveJql,
     loadMoreIssues,
     loadAllRemainingIssues,
     BATCH_SIZE
@@ -25,7 +26,6 @@
   import { getQueryById, updateQueryOptionsExpanded } from '../../stores/jql.svelte';
   import { getTreeStats } from '../../utils/hierarchy-builder';
   import { getActiveFilterConditions } from '../../stores/filters.svelte';
-  import { applyQuickFilters, setOrderBy, hasOrderByClause } from '../../utils/jql-helpers';
   import { debugModeState } from '../../stores/debugMode.svelte';
   import { keyboardNavState, clearFocus } from '../../stores/keyboardNavigation.svelte';
   import { groupingState, groupIssues, type IssueGroup } from '../../stores/grouping.svelte';
@@ -182,18 +182,9 @@
 
   // Compute effective JQL with filters and sort
   const filterConditions = $derived(getActiveFilterConditions());
-  const effectiveJql = $derived.by(() => {
-    if (!issuesState.currentJql) return '';
-    let jql = applyQuickFilters(issuesState.currentJql, filterConditions);
-    // Add ORDER BY if base JQL doesn't have one (skip client-only sort fields)
-    if (!hasOrderByClause(issuesState.currentJql)) {
-      const { field, direction } = sortConfigState.config;
-      if (field !== 'dependency') {
-        jql = setOrderBy(jql, field, direction);
-      }
-    }
-    return jql;
-  });
+  const effectiveJql = $derived(
+    issuesState.currentJql ? getEffectiveJql(issuesState.currentJql).jql : ''
+  );
 
   // Build JIRA URL for opening in browser
   const jiraSearchUrl = $derived.by(() => {
