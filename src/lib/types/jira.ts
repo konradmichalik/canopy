@@ -235,7 +235,7 @@ export interface JiraSearchResponse {
   expand?: string;
   startAt: number;
   maxResults: number;
-  total: number;
+  total?: number; // Not returned by Cloud's /search/jql endpoint
   issues: JiraIssue[];
   warningMessages?: string[];
   nextPageToken?: string; // Cloud pagination (new API)
