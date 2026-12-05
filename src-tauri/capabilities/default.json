@@ -9,12 +9,7 @@
     "shell:allow-open",
     {
       "identifier": "http:default",
-      "allow": [
-        { "url": "https://*.atlassian.net/**" },
-        { "url": "https://*.jira.com/**" },
-        { "url": "http://**" },
-        { "url": "https://**" }
-      ]
+      "allow": [{ "url": "http://**" }, { "url": "https://**" }]
     }
   ]
 }
