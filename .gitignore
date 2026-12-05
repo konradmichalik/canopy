@@ -8,3 +8,8 @@ proxy/node_modules/
 src-tauri/target
 src-tauri/gen
 package/
+
+# Build output
+dist/
+docs/.vitepress/dist/
+docs/.vitepress/cache/
