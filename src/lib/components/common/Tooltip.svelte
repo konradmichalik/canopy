@@ -1,12 +1,12 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import * as TooltipPrimitive from '$lib/components/ui/tooltip';
+  import { showTooltip, hideTooltip, type TooltipSide } from './tooltip.svelte';
 
   interface Props {
     text?: string;
     content?: string;
     html?: boolean;
-    position?: 'top' | 'bottom' | 'left' | 'right';
+    position?: TooltipSide;
     placement?:
       | 'top'
       | 'bottom'
@@ -24,8 +24,8 @@
   // Support both text and content props (content takes precedence)
   const tooltipContent = $derived(content ?? text ?? '');
 
-  // Map position/placement to shadcn side
-  function getSide(): 'top' | 'bottom' | 'left' | 'right' {
+  // Map position/placement to a side
+  function getSide(): TooltipSide {
     if (placement) {
       if (placement.startsWith('top')) return 'top';
       if (placement.startsWith('bottom')) return 'bottom';
@@ -36,31 +36,47 @@
   }
 
   const side = $derived(getSide());
+
+  let anchor: HTMLSpanElement | null = $state(null);
+
+  function show(immediate = false): void {
+    if (anchor && tooltipContent) {
+      showTooltip(anchor, tooltipContent, { side, html, immediate });
+    }
+  }
+
+  function hide(): void {
+    if (anchor) hideTooltip(anchor);
+  }
+
+  function handlePointerEnter(e: PointerEvent): void {
+    // Touch has no hover; a tooltip would only get in the way of the tap
+    if (e.pointerType !== 'touch') show();
+  }
+
+  function handleFocusIn(e: FocusEvent): void {
+    // Only for keyboard focus, not for focus caused by a click
+    if (e.target instanceof HTMLElement && e.target.matches(':focus-visible')) show(true);
+  }
+
+  // Make sure a tooltip never outlives its anchor
+  $effect(() => {
+    const el = anchor;
+    return () => {
+      if (el) hideTooltip(el);
+    };
+  });
 </script>
 
-{#if tooltipContent}
-  <TooltipPrimitive.Provider delayDuration={200}>
-    <TooltipPrimitive.Root>
-      <TooltipPrimitive.Trigger class="inline-flex items-center">
-        {@render children()}
-      </TooltipPrimitive.Trigger>
-      <TooltipPrimitive.Content
-        {side}
-        sideOffset={4}
-        class="bg-popover text-popover-foreground border shadow-md text-xs font-medium px-3 py-1.5 rounded-md max-w-[300px] whitespace-pre-line z-50"
-        arrowClasses="bg-popover border-l border-b"
-      >
-        {#if html}
-          <!-- eslint-disable-next-line svelte/no-at-html-tags -- HTML mode is opt-in and content is developer-controlled -->
-          {@html tooltipContent}
-        {:else}
-          {tooltipContent}
-        {/if}
-      </TooltipPrimitive.Content>
-    </TooltipPrimitive.Root>
-  </TooltipPrimitive.Provider>
-{:else}
-  <span class="inline-flex items-center">
-    {@render children()}
-  </span>
-{/if}
+<!-- The floating element itself is rendered once by TooltipLayer.svelte (see App.svelte) -->
+<span
+  bind:this={anchor}
+  class="inline-flex items-center"
+  onpointerenter={handlePointerEnter}
+  onpointerleave={hide}
+  onpointerdown={hide}
+  onfocusin={handleFocusIn}
+  onfocusout={hide}
+>
+  {@render children()}
+</span>
