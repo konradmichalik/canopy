@@ -111,7 +111,11 @@
     <!-- Sidebar (hidden via CSS to preserve state) -->
     <div class:hidden={!routerState.sidebarOpen} class="contents">
       <Sidebar width={routerState.sidebarWidth} onClose={toggleSidebar} />
-      <SidebarResizer currentWidth={routerState.sidebarWidth} onResize={setSidebarWidth} />
+      <SidebarResizer
+        currentWidth={routerState.sidebarWidth}
+        onResize={(width) => setSidebarWidth(width, { persist: false })}
+        onResizeEnd={() => setSidebarWidth(routerState.sidebarWidth)}
+      />
     </div>
 
     <!-- Main Content -->
