@@ -102,7 +102,7 @@ setSortConfigChangeCallback(() => {
 /**
  * Build effective JQL with filters and sorting applied
  */
-function getEffectiveJql(baseJql: string): { jql: string; filterConditions: string[] } {
+export function getEffectiveJql(baseJql: string): { jql: string; filterConditions: string[] } {
   const filterConditions = getActiveFilterConditions();
   let jql = applyQuickFilters(baseJql, filterConditions);
   if (!hasOrderByClause(baseJql)) {
@@ -410,16 +410,6 @@ export function collapseAll(): void {
   issuesState.treeNodes = collapseAllNodes(issuesState.treeNodes);
   invalidateFlatTreeCache(); // Invalidate keyboard navigation cache
   persistExpandedKeys();
-}
-
-/**
- * Reload issues with current filters
- * Called when filters change
- */
-export function reloadWithFilters(): void {
-  if (issuesState.currentJql && !issuesState.isLoading) {
-    loadIssues(issuesState.currentJql, issuesState.currentConnectionId ?? undefined);
-  }
 }
 
 /**
