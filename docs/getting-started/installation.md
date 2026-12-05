@@ -74,6 +74,19 @@ npm start
 
 The proxy runs on `http://localhost:3001`.
 
+By default it only listens on `127.0.0.1` and only accepts requests from the local Canopy dev/preview server (`http://localhost:5173`, `http://localhost:4173`) and the hosted app. If you serve Canopy from a different origin, allow it explicitly:
+
+```bash
+export ALLOWED_ORIGINS=http://localhost:8080
+```
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `JIRA_BASE_URL` | – | Fixed Jira instance; takes precedence over the instance sent by the app |
+| `PORT` | `3001` | Port to listen on |
+| `HOST` | `127.0.0.1` | Interface to bind to |
+| `ALLOWED_ORIGINS` | local dev/preview servers, hosted app | Comma-separated list of origins that may use the proxy |
+
 ### Connection Setup
 
 1. Open Canopy in your browser (`http://localhost:5173`)

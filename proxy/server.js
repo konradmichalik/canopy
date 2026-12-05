@@ -6,6 +6,12 @@
  *   2. Set environment variable: export JIRA_BASE_URL=https://your-domain.atlassian.net
  *   3. Run: node server.js
  *   4. Configure app to use http://localhost:3001/jira as proxy URL
+ *
+ * Optional environment variables:
+ *   PORT             Port to listen on (default: 3001)
+ *   HOST             Interface to bind to (default: 127.0.0.1, i.e. this machine only)
+ *   ALLOWED_ORIGINS  Comma-separated list of web origins that may use the proxy
+ *                    (default: local Vite dev/preview servers and the hosted app)
  */
 
 import express from 'express';
@@ -13,23 +19,62 @@ import cors from 'cors';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+const HOST = process.env.HOST || '127.0.0.1';
 const JIRA_BASE_URL = process.env.JIRA_BASE_URL || null;
 
+const DEFAULT_ALLOWED_ORIGINS = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+  'https://jira-canopy.vercel.app'
+];
+const ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean)
+  : DEFAULT_ALLOWED_ORIGINS;
+
+function isHttpUrl(value) {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Resolve the target Jira base URL from:
- * 1. X-Jira-Base-Url header (per-request, multi-instance)
- * 2. JIRA_BASE_URL env var (fallback, single-instance)
+ * Resolve the target Jira base URL:
+ * 1. JIRA_BASE_URL env var (fixed mode) always wins
+ * 2. Otherwise the X-Jira-Base-Url header (dynamic mode, multi-instance)
  */
 function resolveBaseUrl(req) {
-  return req.headers['x-jira-base-url'] || JIRA_BASE_URL;
+  return JIRA_BASE_URL || req.headers['x-jira-base-url'] || null;
 }
+
+// The proxy forwards requests to arbitrary hosts, so only the app itself may use it.
+// Requests from other web origins are rejected before anything is fetched.
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  const allowed = origin
+    ? ALLOWED_ORIGINS.includes(origin)
+    : req.headers['sec-fetch-site'] !== 'cross-site';
+
+  if (!allowed) {
+    console.log(`[Proxy] Rejected request from origin: ${origin || '(cross-site, no origin)'}`);
+    return res.status(403).json({
+      error: 'Origin not allowed',
+      message: 'Add the origin to the ALLOWED_ORIGINS environment variable of the proxy'
+    });
+  }
+  next();
+});
 
 // Parse JSON body
 app.use(express.json({ limit: '10mb' }));
 
 // Enable CORS
 app.use(cors({
-  origin: true,
+  origin: ALLOWED_ORIGINS,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Atlassian-Token', 'X-Jira-Base-Url']
@@ -72,6 +117,10 @@ app.get('/jira-image', async (req, res) => {
     return res.status(400).json({ error: 'Missing url parameter' });
   }
 
+  if (typeof imageUrl !== 'string' || !isHttpUrl(imageUrl)) {
+    return res.status(400).json({ error: 'Invalid url parameter' });
+  }
+
   console.log(`[Proxy] IMAGE ${imageUrl}`);
 
   // Build headers for JIRA request
@@ -94,14 +143,20 @@ app.get('/jira-image', async (req, res) => {
       return res.status(response.status).send('Image not found');
     }
 
-    // Forward content type
-    const contentType = response.headers.get('content-type');
-    if (contentType) {
-      res.setHeader('Content-Type', contentType);
+    // Only pass images through; never serve other content from the proxy's origin
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.toLowerCase().startsWith('image/')) {
+      console.log(`[Proxy] Image rejected, content type: ${contentType || '(none)'}`);
+      return res.status(415).json({ error: 'Not an image' });
     }
 
-    // Cache for 1 hour
-    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    // Prevents scripts in SVGs from running if the URL is opened directly
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+
+    // Cache for 1 hour (in the browser only: the image was fetched with credentials)
+    res.setHeader('Cache-Control', 'private, max-age=3600');
 
     // Stream the image
     const buffer = await response.arrayBuffer();
@@ -120,6 +175,10 @@ app.all('/jira/*', async (req, res) => {
       error: 'No target URL',
       message: 'Set JIRA_BASE_URL env var or send X-Jira-Base-Url header'
     });
+  }
+
+  if (!isHttpUrl(baseUrl)) {
+    return res.status(400).json({ error: 'Invalid target URL' });
   }
 
   const path = req.path.replace('/jira', '');
@@ -182,7 +241,7 @@ app.all('/jira/*', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, HOST, () => {
   const target = JIRA_BASE_URL || '(dynamic via X-Jira-Base-Url header)';
   console.log(`
 ╔══════════════════════════════════════════════════════════════╗
