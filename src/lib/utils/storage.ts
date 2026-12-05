@@ -100,6 +100,8 @@ export async function getStorageItemAsync<T>(key: StorageKey): Promise<T | null>
         // Migrate to Tauri store
         await store.set(fullKey, localValue);
         await store.save();
+        // Don't keep a second, unmanaged copy (e.g. of credentials) in localStorage
+        removeStorageItem(key);
         logger.info(`Storage (Tauri): migrated "${key}" from localStorage`);
         return localValue;
       }
@@ -512,10 +514,12 @@ export interface ExportOptions {
  * Export current configuration as JSON
  * Note: displayFields are stored per query, not globally
  */
-export function exportConfig(options: ExportOptions = {}): ExportedConfig {
-  const { includeCredentials = true } = options;
-  const connections = getStorageItem<StoredConnection[]>(STORAGE_KEYS.CONNECTIONS) || [];
-  const queries = getStorageItem<SavedQuery[]>(STORAGE_KEYS.QUERIES) || [];
+export async function exportConfig(options: ExportOptions = {}): Promise<ExportedConfig> {
+  // Credentials are only exported on explicit request
+  const { includeCredentials = false } = options;
+  const connections =
+    (await getStorageItemAsync<StoredConnection[]>(STORAGE_KEYS.CONNECTIONS)) || [];
+  const queries = (await getStorageItemAsync<SavedQuery[]>(STORAGE_KEYS.QUERIES)) || [];
 
   const exportedConnections = includeCredentials
     ? connections.map((conn) => ({
@@ -548,13 +552,13 @@ export function exportConfig(options: ExportOptions = {}): ExportedConfig {
 /**
  * Download configuration as JSON file
  */
-export function downloadConfig(options: ExportOptions = {}): void {
-  const config = exportConfig(options);
+export async function downloadConfig(options: ExportOptions = {}): Promise<void> {
+  const config = await exportConfig(options);
   const json = JSON.stringify(config, null, 2);
   const blob = new Blob([json], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
 
-  const suffix = options.includeCredentials === false ? '-queries-only' : '';
+  const suffix = options.includeCredentials ? '' : '-queries-only';
   const filename = `canopy-config${suffix}-${new Date().toISOString().split('T')[0]}.json`;
 
   const a = document.createElement('a');
@@ -652,17 +656,17 @@ export function validateImportedConfig(data: unknown): { valid: boolean; errors:
  * Import configuration from JSON
  * Note: displayFields are stored per query, not globally
  */
-export function importConfig(
+export async function importConfig(
   config: ExportedConfig,
   options: {
     overwriteConnection?: boolean;
     overwriteQueries?: boolean;
     mergeQueries?: boolean;
   } = {}
-): {
+): Promise<{
   success: boolean;
   imported: { connection: boolean; queriesCount: number };
-} {
+}> {
   const { overwriteConnection = true, overwriteQueries = false, mergeQueries = true } = options;
 
   let connectionImported = false;
@@ -681,7 +685,7 @@ export function importConfig(
         proxyUrl: conn.proxyUrl,
         color: conn.color
       }));
-      setStorageItem(STORAGE_KEYS.CONNECTIONS, storedConnections);
+      await setStorageItemAsync(STORAGE_KEYS.CONNECTIONS, storedConnections);
       connectionImported = true;
       logger.info('Connections imported', { count: storedConnections.length });
     } else if (config.connection) {
@@ -696,7 +700,7 @@ export function importConfig(
         credentials: config.connection.credentials as StoredConnection['credentials'],
         proxyUrl: config.connection.proxyUrl
       };
-      setStorageItem(STORAGE_KEYS.CONNECTIONS, [storedConnection]);
+      await setStorageItemAsync(STORAGE_KEYS.CONNECTIONS, [storedConnection]);
       connectionImported = true;
       logger.info('Legacy connection imported as registry', { baseUrl: config.connection.baseUrl });
     }
@@ -704,7 +708,7 @@ export function importConfig(
 
   // Import queries and separators (including their displayFields)
   if (config.queries && config.queries.length > 0) {
-    const existingItems = getStorageItem<QueryListItem[]>(STORAGE_KEYS.QUERIES) || [];
+    const existingItems = (await getStorageItemAsync<QueryListItem[]>(STORAGE_KEYS.QUERIES)) || [];
 
     let newItems: QueryListItem[];
 
@@ -732,7 +736,7 @@ export function importConfig(
       newItems = existingItems;
     }
 
-    setStorageItem(STORAGE_KEYS.QUERIES, newItems);
+    await setStorageItemAsync(STORAGE_KEYS.QUERIES, newItems);
     logger.info(`📋 Items imported: ${queriesImported} new items`);
   }
 
