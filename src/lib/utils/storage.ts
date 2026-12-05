@@ -22,6 +22,9 @@ export function isTauri(): boolean {
   return typeof window !== 'undefined' && '__TAURI__' in window;
 }
 
+// Debounce for persisting the Tauri store to disk (plugin default, stated explicitly)
+const TAURI_AUTOSAVE_DEBOUNCE_MS = 100;
+
 // Lazy-loaded Tauri store instance
 let tauriStorePromise: Promise<import('@tauri-apps/plugin-store').Store> | null = null;
 
@@ -32,7 +35,9 @@ async function getTauriStore(): Promise<import('@tauri-apps/plugin-store').Store
   if (!tauriStorePromise) {
     tauriStorePromise = (async () => {
       const { load } = await import('@tauri-apps/plugin-store');
-      return load('settings.json', { defaults: {} });
+      // autoSave debounces disk writes: the whole settings file is rewritten on each save,
+      // so callers must not call store.save() after every single change.
+      return load('settings.json', { defaults: {}, autoSave: TAURI_AUTOSAVE_DEBOUNCE_MS });
     })();
   }
   return tauriStorePromise;
@@ -99,7 +104,6 @@ export async function getStorageItemAsync<T>(key: StorageKey): Promise<T | null>
       if (localValue !== null) {
         // Migrate to Tauri store
         await store.set(fullKey, localValue);
-        await store.save();
         logger.info(`Storage (Tauri): migrated "${key}" from localStorage`);
         return localValue;
       }
@@ -124,8 +128,7 @@ export async function setStorageItemAsync<T>(key: StorageKey, value: T): Promise
   try {
     if (isTauri()) {
       const store = await getTauriStore();
-      await store.set(fullKey, value);
-      await store.save(); // Persist to disk
+      await store.set(fullKey, value); // Persisted to disk by autoSave
       logger.debug(`Storage (Tauri): saved "${key}"`, value);
       return true;
     }
@@ -147,8 +150,7 @@ export async function removeStorageItemAsync(key: StorageKey): Promise<boolean> 
   try {
     if (isTauri()) {
       const store = await getTauriStore();
-      await store.delete(fullKey);
-      await store.save(); // Persist to disk
+      await store.delete(fullKey); // Persisted to disk by autoSave
       logger.debug(`Storage (Tauri): removed "${key}"`);
       return true;
     }
