@@ -31,7 +31,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  const targetUrl = `${jiraBaseUrl.replace(/\/$/, '')}${jiraPath}`;
+  // Forward the original query string (everything except the catch-all `path` param)
+  const searchParams = new URLSearchParams();
+  for (const [key, value] of Object.entries(req.query)) {
+    if (key === 'path' || value === undefined) continue;
+    for (const item of Array.isArray(value) ? value : [value]) {
+      searchParams.append(key, item);
+    }
+  }
+  const queryString = searchParams.toString();
+
+  const targetUrl = `${jiraBaseUrl.replace(/\/$/, '')}${jiraPath}${queryString ? `?${queryString}` : ''}`;
 
   // Set CORS headers
   res.setHeader('Access-Control-Allow-Origin', '*');
