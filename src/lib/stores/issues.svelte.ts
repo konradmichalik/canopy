@@ -43,25 +43,30 @@ import { getAutoExpandDepth } from './autoExpandDepth.svelte';
 export const LARGE_RESULT_THRESHOLD = 1000; // Show warning above this count
 export const BATCH_SIZE = 500; // Issues per batch
 
-// State container object
-export const issuesState = $state({
-  rawIssues: [] as JiraIssue[],
-  treeNodes: [] as TreeNode[],
-  isLoading: false,
-  error: null as string | null,
-  currentJql: '',
-  currentConnectionId: null as string | null,
-  isInitialLoad: true,
-  lastUpdated: null as Date | null,
+// State container.
+// rawIssues and treeNodes use $state.raw: they hold thousands of API objects that are
+// never mutated in place (the tree helpers return new objects and the store reassigns),
+// so deep reactivity would only add proxy and signal overhead per issue field.
+class IssuesState {
+  rawIssues = $state.raw<JiraIssue[]>([]);
+  treeNodes = $state.raw<TreeNode[]>([]);
+  isLoading = $state(false);
+  error = $state<string | null>(null);
+  currentJql = $state('');
+  currentConnectionId = $state<string | null>(null);
+  isInitialLoad = $state(true);
+  lastUpdated = $state<Date | null>(null);
 
   // Pagination state for large result sets
-  totalCount: 0, // Total issues matching JQL (from count check)
-  loadedCount: 0, // Number of issues currently loaded
-  isPartialLoad: false, // Whether current view is partial (more available)
-  isLoadingMore: false, // Loading more issues (distinct from initial load)
-  nextPageToken: null as string | null, // Cloud pagination
-  nextStartAt: 0 // Server pagination
-});
+  totalCount = $state(0); // Total issues matching JQL (from count check)
+  loadedCount = $state(0); // Number of issues currently loaded
+  isPartialLoad = $state(false); // Whether current view is partial (more available)
+  isLoadingMore = $state(false); // Loading more issues (distinct from initial load)
+  nextPageToken = $state<string | null>(null); // Cloud pagination
+  nextStartAt = $state(0); // Server pagination
+}
+
+export const issuesState = new IssuesState();
 
 // Track if a reload is pending (triggered while loading)
 let pendingReload = false;
