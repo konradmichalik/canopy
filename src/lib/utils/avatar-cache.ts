@@ -53,13 +53,6 @@ export function clearAvatarCache(): void {
 }
 
 /**
- * Check if URL is cached
- */
-export function isAvatarCached(originalUrl: string): boolean {
-  return avatarCache.has(originalUrl);
-}
-
-/**
  * Get cached URL synchronously (returns null if not cached)
  */
 export function getCachedAvatarUrl(originalUrl: string): string | null {
