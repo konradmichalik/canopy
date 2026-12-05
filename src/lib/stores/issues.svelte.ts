@@ -66,8 +66,10 @@ export const issuesState = $state({
 // Track if a reload is pending (triggered while loading)
 let pendingReload = false;
 
-// Track which query started the current load (to avoid race conditions when switching queries quickly)
-let loadingQueryId: string | null = null;
+// Sequence number of the most recent loadIssues() call.
+// A response is only applied if no newer load has been started in the meantime;
+// otherwise switching queries quickly could show (and attribute) the wrong result.
+let loadSeq = 0;
 
 // Set up filter change callback
 setFiltersChangeCallback(() => {
@@ -207,8 +209,11 @@ export async function loadIssues(
   issuesState.error = null;
   issuesState.currentJql = jql;
 
-  // Capture the query ID at load start to avoid race conditions when switching queries quickly
-  loadingQueryId = routerState.activeQueryId;
+  // Capture sequence and query ID at load start. Both are local on purpose:
+  // a newer load must not change which query this response belongs to.
+  const seq = ++loadSeq;
+  const isStale = (): boolean => seq !== loadSeq;
+  const loadingQueryId = routerState.activeQueryId;
 
   try {
     const { jql: effectiveJql, filterConditions } = getEffectiveJql(jql);
@@ -219,6 +224,7 @@ export async function loadIssues(
     if (loadAll) {
       // Load all issues (existing behavior)
       fetchedIssues = await client.fetchAllIssues(effectiveJql);
+      if (isStale()) return false;
       issuesState.totalCount = fetchedIssues.length;
       issuesState.loadedCount = fetchedIssues.length;
       issuesState.isPartialLoad = false;
@@ -227,6 +233,7 @@ export async function loadIssues(
     } else {
       // Load limited batch
       const result = await client.fetchIssuesBatch(effectiveJql, { maxResults });
+      if (isStale()) return false;
       fetchedIssues = result.issues;
       issuesState.totalCount = result.total;
       issuesState.loadedCount = result.issues.length;
@@ -242,6 +249,7 @@ export async function loadIssues(
 
     // Apply local filters and build tree
     await applyLocalFiltersAndBuildTree(fetchedIssues);
+    if (isStale()) return false;
 
     const stats = getTreeStats(issuesState.treeNodes);
     logger.info('Issues loaded', stats);
@@ -284,7 +292,7 @@ export async function loadIssues(
             if (connClient) {
               // filterOwnChanges is async but we don't need to await it
               // The UI will update reactively when state changes
-              void filterOwnChanges(changes, currentUserId, fetchedIssues, connClient);
+              void filterOwnChanges(changes, currentUserId, fetchedIssues, connClient, isStale);
             }
           }
         }
@@ -311,6 +319,8 @@ export async function loadIssues(
 
     return true;
   } catch (err) {
+    // A newer load is in charge of the state; its outcome decides what is shown
+    if (isStale()) return false;
     const message = err instanceof Error ? err.message : 'Failed to load issues';
     issuesState.error = message;
     issuesState.isLoading = false;
@@ -342,6 +352,8 @@ export async function loadMoreIssues(batchSize: number = BATCH_SIZE): Promise<bo
   }
 
   issuesState.isLoadingMore = true;
+  // "Load more" belongs to the result of the current load; drop it if a new load starts
+  const seq = loadSeq;
 
   try {
     const { jql: effectiveJql } = getEffectiveJql(issuesState.currentJql);
@@ -351,6 +363,11 @@ export async function loadMoreIssues(batchSize: number = BATCH_SIZE): Promise<bo
       startAt: issuesState.nextStartAt,
       nextPageToken: issuesState.nextPageToken ?? undefined
     });
+
+    if (seq !== loadSeq) {
+      issuesState.isLoadingMore = false;
+      return false;
+    }
 
     // Update pagination state
     issuesState.loadedCount = issuesState.loadedCount + result.issues.length;
@@ -452,6 +469,9 @@ export function hasJqlOrderBy(): boolean {
  * Clear all data
  */
 export function clearIssues(): void {
+  // Invalidate any in-flight load so its response cannot repopulate the cleared state
+  loadSeq++;
+  issuesState.isLoading = false;
   issuesState.rawIssues = [];
   issuesState.treeNodes = [];
   issuesState.currentJql = '';
