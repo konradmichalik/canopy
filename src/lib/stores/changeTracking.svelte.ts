@@ -607,13 +607,16 @@ export interface ChangelogFetcher {
  * @param currentUserId - The current user's identifier (accountId or name/key)
  * @param currentIssues - The current issues (for comment author lookup)
  * @param fetcher - Object with getIssueWithChangelog method for status/assignee checks
+ * @param isStale - Optional check whether the originating load was superseded; if so,
+ *   the result is not written to the store (it belongs to a query that is no longer shown)
  * @returns Filtered ChangeDetection with own changes removed
  */
 export async function filterOwnChanges(
   changes: ChangeDetection,
   currentUserId: string,
   currentIssues: JiraIssue[],
-  fetcher: ChangelogFetcher
+  fetcher: ChangelogFetcher,
+  isStale: () => boolean = () => false
 ): Promise<ChangeDetection> {
   if (!changeTrackingState.excludeOwnChanges || !changes.hasChanges) {
     return changes;
@@ -850,6 +853,11 @@ export async function filterOwnChanges(
         filteredAssigneeChanges.length > 0,
       checkpointTimestamp: changes.checkpointTimestamp
     };
+
+    // The query changed while changelogs were being fetched: don't overwrite its state
+    if (isStale()) {
+      return filteredChanges;
+    }
 
     // Update state with filtered changes
     changeTrackingState.currentChanges = filteredChanges;
