@@ -384,6 +384,10 @@ export async function loadMoreIssues(batchSize: number = BATCH_SIZE): Promise<bo
     issuesState.isLoadingMore = false;
     return true;
   } catch (err) {
+    if (seq !== loadSeq) {
+      issuesState.isLoadingMore = false;
+      return false;
+    }
     issuesState.error = err instanceof Error ? err.message : 'Failed to load more issues';
     issuesState.isLoadingMore = false;
     logger.error('Failed to load more issues', err);
@@ -472,6 +476,7 @@ export function clearIssues(): void {
   // Invalidate any in-flight load so its response cannot repopulate the cleared state
   loadSeq++;
   issuesState.isLoading = false;
+  pendingReload = false;
   issuesState.rawIssues = [];
   issuesState.treeNodes = [];
   issuesState.currentJql = '';
