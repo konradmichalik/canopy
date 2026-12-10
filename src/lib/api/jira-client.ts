@@ -397,7 +397,10 @@ export abstract class JiraClient {
   async getIssue(issueKey: string, fields?: string[]): Promise<JiraIssue> {
     const allFields = fields || DEFAULT_FIELDS;
     const fieldsParam = allFields.join(',');
-    return this.request<JiraIssue>('GET', `/issue/${issueKey}?fields=${fieldsParam}`);
+    return this.request<JiraIssue>(
+      'GET',
+      `/issue/${encodeURIComponent(issueKey)}?fields=${fieldsParam}`
+    );
   }
 
   /**
@@ -407,7 +410,7 @@ export abstract class JiraClient {
   async getIssueWithChangelog(issueKey: string): Promise<JiraIssueWithChangelog> {
     const result = await this.request<JiraIssueWithChangelog>(
       'GET',
-      `/issue/${issueKey}?expand=changelog&fields=key,summary`
+      `/issue/${encodeURIComponent(issueKey)}?expand=changelog&fields=key,summary`
     );
 
     // Debug: Log raw changelog data
