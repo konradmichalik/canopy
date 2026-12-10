@@ -81,7 +81,7 @@
   let keepFlagsOnClear = $state(true);
   let fileInput: HTMLInputElement;
   let importMessage = $state<{ type: 'success' | 'error'; text: string } | null>(null);
-  let includeCredentials = $state(true);
+  let includeCredentials = $state(false);
   let cacheSize = $state<string>('...');
 
   let showConnectionModal = $state(false);
@@ -141,8 +141,8 @@
     setStaleCheckpointDays(days);
   }
 
-  function handleExport(): void {
-    downloadConfig({ includeCredentials });
+  async function handleExport(): Promise<void> {
+    await downloadConfig({ includeCredentials });
     const message = includeCredentials
       ? 'Configuration exported (with credentials)'
       : 'Queries exported (without credentials)';
@@ -160,7 +160,7 @@
 
     try {
       const config = await readConfigFile(file);
-      const result = importConfig(config, {
+      const result = await importConfig(config, {
         overwriteConnection: true,
         mergeQueries: true
       });
@@ -637,7 +637,9 @@
           {#if !minimal}
             <label class="flex items-center gap-2 text-sm cursor-pointer">
               <Checkbox bind:checked={includeCredentials} />
-              <span class="text-muted-foreground">Include login credentials in export</span>
+              <span class="text-muted-foreground">
+                Include login credentials in export (saved as plain text)
+              </span>
             </label>
           {/if}
         </div>
