@@ -3,10 +3,12 @@
 
   interface Props {
     onResize: (width: number) => void;
+    /** Called once when the drag ends (use it to persist the final width) */
+    onResizeEnd?: () => void;
     currentWidth: number;
   }
 
-  let { onResize, currentWidth }: Props = $props();
+  let { onResize, onResizeEnd, currentWidth }: Props = $props();
 
   let isResizing = $state(false);
   let startX = 0;
@@ -38,6 +40,7 @@
     document.removeEventListener('mouseup', handleMouseUp);
     document.body.style.cursor = '';
     document.body.style.userSelect = '';
+    onResizeEnd?.();
   }
 </script>
 

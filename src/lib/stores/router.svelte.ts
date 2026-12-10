@@ -32,11 +32,14 @@ export function toggleSidebar(): void {
 
 /**
  * Set sidebar width (clamped to min/max)
+ * Pass `persist: false` while dragging and persist once when the drag ends.
  */
-export function setSidebarWidth(width: number): void {
+export function setSidebarWidth(width: number, options: { persist?: boolean } = {}): void {
   routerState.sidebarWidth = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, width));
-  saveStorage(STORAGE_KEYS.SIDEBAR_WIDTH, routerState.sidebarWidth);
-  logger.store('router', 'Set sidebar width', { width: routerState.sidebarWidth });
+  if (options.persist ?? true) {
+    saveStorage(STORAGE_KEYS.SIDEBAR_WIDTH, routerState.sidebarWidth);
+    logger.store('router', 'Set sidebar width', { width: routerState.sidebarWidth });
+  }
 }
 
 /**
