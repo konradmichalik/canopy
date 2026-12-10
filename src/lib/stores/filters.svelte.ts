@@ -107,6 +107,9 @@ export function makeAssigneeFilterId(assignee: {
 // Callback for when filters change - set by issues store
 let onFiltersChange: (() => void) | null = null;
 
+// Callback for when a client-side-only filter (search text, flag) changes - set by issues store
+let onLocalFiltersChange: (() => void) | null = null;
+
 // Callback to persist active filter changes to query
 let onActiveFiltersChange: ((activeFilterIds: string[]) => void) | null = null;
 
@@ -115,6 +118,10 @@ let onSearchTextChange: ((searchText: string) => void) | null = null;
 
 export function setFiltersChangeCallback(callback: () => void): void {
   onFiltersChange = callback;
+}
+
+export function setLocalFiltersChangeCallback(callback: () => void): void {
+  onLocalFiltersChange = callback;
 }
 
 export function setActiveFiltersChangeCallback(
@@ -127,8 +134,15 @@ export function setSearchTextChangeCallback(callback: (searchText: string) => vo
   onSearchTextChange = callback;
 }
 
-function notifyFiltersChange(): void {
-  if (onFiltersChange) {
+/**
+ * Notify listeners about a filter change.
+ * Pass `localOnly` for filters that are evaluated client-side and do not change the JQL
+ * (search text, flag): the loaded issues are re-filtered without an API request.
+ */
+function notifyFiltersChange(options: { localOnly?: boolean } = {}): void {
+  if (options.localOnly) {
+    onLocalFiltersChange?.();
+  } else if (onFiltersChange) {
     onFiltersChange();
   }
   // Also notify about active filter IDs for persistence
@@ -372,7 +386,7 @@ export function setSearchText(text: string): void {
     }
     filtersState.searchText = trimmedText;
     logger.store('filters', 'Set search text', { text: trimmedText });
-    notifyFiltersChange();
+    notifyFiltersChange({ localOnly: true });
   }
 }
 
@@ -390,7 +404,7 @@ export function clearSearchText(): void {
   if (filtersState.searchText !== '') {
     filtersState.searchText = '';
     logger.store('filters', 'Cleared search text');
-    notifyFiltersChange();
+    notifyFiltersChange({ localOnly: true });
   }
 }
 
@@ -434,7 +448,7 @@ export function setFlagFilter(filter: FlagColor | 'any' | null): void {
   if (filtersState.flagFilter !== filter) {
     filtersState.flagFilter = filter;
     logger.store('filters', 'Set flag filter', { filter });
-    notifyFiltersChange();
+    notifyFiltersChange({ localOnly: true });
   }
 }
 
@@ -452,7 +466,7 @@ export function clearFlagFilter(): void {
   if (filtersState.flagFilter !== null) {
     filtersState.flagFilter = null;
     logger.store('filters', 'Cleared flag filter');
-    notifyFiltersChange();
+    notifyFiltersChange({ localOnly: true });
   }
 }
 
