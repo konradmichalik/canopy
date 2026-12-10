@@ -82,20 +82,6 @@ export function applyQuickFilters(baseJql: string, filterConditions: string[]): 
 }
 
 /**
- * Add ORDER BY clause if not present
- */
-export function ensureOrderBy(jql: string, orderBy = 'created DESC'): string {
-  const trimmed = jql.trim();
-  const upperJql = trimmed.toUpperCase();
-
-  if (upperJql.includes('ORDER BY')) {
-    return trimmed;
-  }
-
-  return `${trimmed} ORDER BY ${orderBy}`;
-}
-
-/**
  * Set or replace ORDER BY clause in JQL
  * @param jql - The JQL query
  * @param field - The field to sort by (e.g., 'key', 'priority', 'created')
@@ -104,8 +90,7 @@ export function ensureOrderBy(jql: string, orderBy = 'created DESC'): string {
  */
 export function setOrderBy(jql: string, field: string, direction: 'asc' | 'desc'): string {
   const { query } = extractOrderBy(jql);
-  const jqlField = field === 'key' ? 'key' : field;
-  const orderByClause = `ORDER BY ${jqlField} ${direction.toUpperCase()}`;
+  const orderByClause = `ORDER BY ${field} ${direction.toUpperCase()}`;
   return query ? `${query} ${orderByClause}` : orderByClause;
 }
 

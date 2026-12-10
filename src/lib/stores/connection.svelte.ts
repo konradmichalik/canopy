@@ -161,9 +161,14 @@ export async function connectSingle(connectionId: string): Promise<boolean> {
     let epicLinkFieldId: string | null = null;
     let sprintFieldId: string | null = null;
 
-    sprintFieldId = await client.findSprintFieldId();
+    // Fetch the field list once and derive both IDs from it
+    const fields = await client.getFields().catch(() => {
+      logger.warn('Could not load fields for custom field discovery');
+      return [];
+    });
+    sprintFieldId = await client.findSprintFieldId(fields);
     if (config.instanceType === 'server') {
-      epicLinkFieldId = await client.findEpicLinkFieldId();
+      epicLinkFieldId = await client.findEpicLinkFieldId(fields);
     }
 
     // Recreate client with discovered fields

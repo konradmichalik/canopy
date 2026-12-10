@@ -239,29 +239,6 @@ export function removeStorageItem(key: StorageKey): boolean {
 }
 
 /**
- * Clear all jira-hierarchy storage items
- */
-export function clearStorage(): boolean {
-  try {
-    const keysToRemove: string[] = [];
-
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(STORAGE_PREFIX)) {
-        keysToRemove.push(key);
-      }
-    }
-
-    keysToRemove.forEach((key) => localStorage.removeItem(key));
-    logger.info(`Storage: cleared ${keysToRemove.length} items`);
-    return true;
-  } catch (error) {
-    logger.error('Storage: failed to clear', error);
-    return false;
-  }
-}
-
-/**
  * Keys that are considered temporary/cache data
  * These can be cleared without losing user configuration
  */
@@ -388,41 +365,6 @@ export async function getCacheSize(): Promise<{ bytes: number; formatted: string
   }
 
   return { bytes: totalBytes, formatted };
-}
-
-/**
- * Check if localStorage is available
- */
-export function isStorageAvailable(): boolean {
-  try {
-    const testKey = `${STORAGE_PREFIX}test`;
-    localStorage.setItem(testKey, 'test');
-    localStorage.removeItem(testKey);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Get storage usage info
- */
-export function getStorageInfo(): { used: number; keys: string[] } {
-  const keys: string[] = [];
-  let used = 0;
-
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (key?.startsWith(STORAGE_PREFIX)) {
-      keys.push(key.replace(STORAGE_PREFIX, ''));
-      const value = localStorage.getItem(key);
-      if (value) {
-        used += key.length + value.length;
-      }
-    }
-  }
-
-  return { used, keys };
 }
 
 // ============================================

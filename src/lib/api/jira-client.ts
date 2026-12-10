@@ -358,10 +358,11 @@ export abstract class JiraClient {
 
   /**
    * Find the Epic Link field ID (Server/DC only)
+   * Pass already fetched fields to avoid a second request.
    */
-  async findEpicLinkFieldId(): Promise<string | null> {
+  async findEpicLinkFieldId(knownFields?: JiraFieldsResponse[]): Promise<string | null> {
     try {
-      const fields = await this.getFields();
+      const fields = knownFields ?? (await this.getFields());
       const epicLinkField = fields.find(
         (f) =>
           f.name === 'Epic Link' || f.schema?.custom === 'com.pyxis.greenhopper.jira:gh-epic-link'
@@ -375,10 +376,11 @@ export abstract class JiraClient {
 
   /**
    * Find the Sprint field ID
+   * Pass already fetched fields to avoid a second request.
    */
-  async findSprintFieldId(): Promise<string | null> {
+  async findSprintFieldId(knownFields?: JiraFieldsResponse[]): Promise<string | null> {
     try {
-      const fields = await this.getFields();
+      const fields = knownFields ?? (await this.getFields());
       const sprintField = fields.find(
         (f) =>
           f.name === 'Sprint' ||
