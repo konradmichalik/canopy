@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tooltipState, hideTooltip, type TooltipSide } from './tooltip.svelte';
+  import { tooltipState, hideTooltip, type TooltipSide } from './tooltip-state.svelte';
 
   const OFFSET = 6; // Gap between anchor and tooltip
   const VIEWPORT_PADDING = 8;
@@ -93,7 +93,7 @@
   <div
     bind:this={tip}
     role="tooltip"
-    class="fixed z-[100] pointer-events-none w-max bg-popover text-popover-foreground border shadow-md text-xs font-medium px-3 py-1.5 rounded-md max-w-[300px] whitespace-pre-line animate-in fade-in-0"
+    class="fixed z-[100] pointer-events-none w-max bg-popover text-popover-foreground border shadow-md text-xs font-medium px-3 py-1.5 rounded-md max-w-[300px] whitespace-pre-line motion-safe:animate-in motion-safe:fade-in-0"
     style:left="{Math.round(position?.x ?? 0)}px"
     style:top="{Math.round(position?.y ?? 0)}px"
     style:visibility={position ? 'visible' : 'hidden'}

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { showTooltip, hideTooltip, type TooltipSide } from './tooltip.svelte';
+  import { showTooltip, hideTooltip, type TooltipSide } from './tooltip-state.svelte';
 
   interface Props {
     text?: string;
