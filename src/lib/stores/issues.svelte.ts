@@ -235,7 +235,10 @@ export async function loadIssues(
       const result = await client.fetchIssuesBatch(effectiveJql, { maxResults });
       if (isStale()) return false;
       fetchedIssues = result.issues;
-      issuesState.totalCount = result.total;
+      // Cloud's search endpoint returns no total: ask the count endpoint if there are more pages
+      issuesState.totalCount =
+        result.total ??
+        (result.hasMore ? await client.getIssueCount(effectiveJql) : result.issues.length);
       issuesState.loadedCount = result.issues.length;
       issuesState.isPartialLoad = result.hasMore;
       issuesState.nextPageToken = result.nextPageToken ?? null;
