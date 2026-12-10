@@ -28,6 +28,7 @@
   } from './lib/stores/changeTracking.svelte';
   import { initializeFlags } from './lib/stores/flags.svelte';
   import { checkForUpdate, type UpdateInfo } from './lib/utils/version-check';
+  import TooltipLayer from './lib/components/common/TooltipLayer.svelte';
   import { onMount } from 'svelte';
 
   let isInitializing = $state(true);
@@ -112,3 +113,4 @@
 
 <ConnectionModal bind:open={showConnectionModal} required={needsConnection} />
 <UpdateNotification update={availableUpdate} />
+<TooltipLayer />
