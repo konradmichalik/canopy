@@ -21,10 +21,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  // Validate URL format
+  // Validate URL format (http/https only)
+  let protocol: string;
   try {
-    new URL(jiraBaseUrl);
+    protocol = new URL(jiraBaseUrl).protocol;
   } catch {
+    protocol = '';
+  }
+  if (protocol !== 'http:' && protocol !== 'https:') {
     return res.status(400).json({
       error: 'Invalid X-Jira-Base-Url',
       message: 'The provided URL is not valid'

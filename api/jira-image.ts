@@ -16,10 +16,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  // Validate URL format
+  // Validate URL format (http/https only)
+  let protocol: string;
   try {
-    new URL(imageUrl);
+    protocol = new URL(imageUrl).protocol;
   } catch {
+    protocol = '';
+  }
+  if (protocol !== 'http:' && protocol !== 'https:') {
     return res.status(400).json({
       error: 'Invalid URL',
       message: 'The provided URL is not valid'
@@ -53,14 +57,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(response.status).send('Image not found');
     }
 
-    // Forward content type
-    const contentType = response.headers.get('content-type');
-    if (contentType) {
-      res.setHeader('Content-Type', contentType);
+    // Only pass images through; never serve other content from the app's origin
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.toLowerCase().startsWith('image/')) {
+      return res.status(415).json({ error: 'Not an image' });
     }
 
-    // Cache for 1 hour
-    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    // Prevents scripts in SVGs from running if the URL is opened directly
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+
+    // Cache for 1 hour (in the browser only: the image was fetched with credentials)
+    res.setHeader('Cache-Control', 'private, max-age=3600');
 
     // Send the image
     const buffer = await response.arrayBuffer();
